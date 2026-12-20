@@ -1,6 +1,7 @@
 # app.py
 import streamlit as st
 import json
+import requests
 from utils.ai_helper import call_qwen_ai
 
 # 设置网页标题和布局
@@ -10,6 +11,25 @@ st.title("📚 AI 英语学习助手")
 # ----------------- 侧边栏导航 -----------------
 st.sidebar.header("导航菜单")
 menu = st.sidebar.radio("选择功能", ["背单词", "作文模板与批改", "AI 口语对话"])
+
+
+# --- 在线获取音标 ---
+@st.cache_data
+def get_phonetic_online(word):
+    try:
+        url = f"https://api.dictionaryapi.dev/api/v2/entries/en/{word}"
+        res = requests.get(url, timeout=5).json()
+        if isinstance(res, list) and res:
+            p = res[0].get("phonetic")
+            if p:
+                return p
+            for item in res[0].get("phonetics", []):
+                if item.get("text"):
+                    return item["text"]
+    except Exception:
+        pass
+    return ""
+
 
 # --- 读取词库的通用函数 ---
 @st.cache_data
@@ -40,6 +60,10 @@ def load_words(file_path):
                 word = str(item)
                 meaning = "请查阅词典"
                 phonetic, example, phrase = "", "", ""
+
+            # 如果词库没音标，在线查
+            if word and not phonetic:
+                phonetic = get_phonetic_online(word)
 
             if word:
                 processed_data.append({
@@ -123,7 +147,7 @@ if menu == "背单词":
 
         with col2:
             if st.button("👁️ 手动显示/隐藏", use_container_width=True):
-                st.session_state.show_meaning = not st.session_state.show_meaning
+                                st.session_state.show_meaning = not st.session_state.show_meaning
 
         with col3:
             if st.button("下一个 ➡️", use_container_width=True):
